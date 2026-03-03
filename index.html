@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Гражданская оборона: интерактивный квест</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      background: #2D3436;
+      color: #FFFFFF;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 16px;
+      touch-action: pan-y pinch-zoom; /* разрешаем вертикальные свайпы, мультитач не ломает */
+    }
+
+    #app {
+      width: 100%;
+      max-width: 1200px;
+      height: 90vh;
+      max-height: 900px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 48px;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Экраны */
+    .screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      padding: 24px;
+      animation: fade 0.3s ease;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fade {
+      0% { opacity: 0; transform: scale(0.98); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* Главный экран выбора локации */
+    .locations-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+    }
+
+    .location-card {
+      flex: 1 1 200px;
+      min-width: 200px;
+      max-width: 280px;
+      height: 260px;
+      border-radius: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      font-size: 2rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s, filter 0.2s;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.4);
+      color: white;
+      padding: 20px;
+      touch-action: manipulation;
+      border: 4px solid transparent;
+    }
+
+    .location-card:active {
+      transform: scale(0.96);
+      filter: brightness(0.9);
+    }
+
+    .location-card span {
+      font-size: 1.4rem;
+      text-align: center;
+    }
+
+    .card-home { background: #0984E3; }
+    .card-work { background: #E17055; }
+    .card-street { background: #00B894; }
+
+    /* индикация активной для свайпа */
+    .location-card.active-location {
+      border-color: #FFD700;
+      box-shadow: 0 0 0 4px #FFD700;
+    }
+
+    /* Экран сценария (вопрос) */
+    .scenario-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      font-size: 1.4rem;
+      background: rgba(0,0,0,0.3);
+      padding: 16px 24px;
+      border-radius: 60px;
+    }
+
+    .score-box {
+      background: #6BCB77;
+      padding: 8px 24px;
+      border-radius: 40px;
+      font-weight: bold;
+      color: #2D3436;
+    }
+
+    .timer-container {
+      position: relative;
+      width: 70px;
+      height: 70px;
+    }
+
+    .timer-svg {
+      width: 70px;
+      height: 70px;
+      transform: rotate(-90deg);
+    }
+
+    .timer-bg {
+      fill: none;
+      stroke: #555;
+      stroke-width: 6;
+    }
+
+    .timer-progress {
+      fill: none;
+      stroke: #6BCB77;
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 188.4; /* 2 * pi * 30 ≈ 188.4 */
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 0.1s linear;
+    }
+
+    .timer-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: white;
+    }
+
+    .question-box {
+      background: rgba(255,255,255,0.1);
+      border-radius: 60px;
+      padding: 32px;
+      margin: 20px 0;
+      font-size: 2rem;
+      text-align: center;
+      border: 2px solid rgba(255,255,255,0.2);
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      margin: 20px 0;
+      flex: 1;
+    }
+
+    .option-btn {
+      background: rgba(255,255,255,0.15);
+      border: 3px solid rgba(255,255,255,0.2);
+      border-radius: 60px;
+      padding: 28px 16px;
+      font-size: 1.6rem;
+      color: white;
+      cursor: pointer;
+      transition: all 0.15s;
+      min-height: 120px;
+      word-break: break-word;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .option-btn:active {
+      transform: scale(0.97);
+      background: rgba(255,255,255,0.3);
+    }
+
+    .option-btn.correct-highlight {
+      background: #6BCB77 !important;
+      border-color: #FFF;
+    }
+
+    .option-btn.wrong-highlight {
+      background: #FF6B6B !important;
+      border-color: #FFF;
+    }
+
+    .option-btn.hint-revealed {
+      background: #FF6B6B;
+      opacity: 0.8;
+      text-decoration: line-through;
+      pointer-events: none;
+    }
+
+    .option-btn:disabled {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .hint-btn {
+      background: #FFD700;
+      border: none;
+      border-radius: 60px;
+      padding: 16px 32px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #2D3436;
+      cursor: pointer;
+      margin-right: 16px;
+      touch-action: manipulation;
+    }
+
+    .hint-btn:active { transform: scale(0.95); }
+    .hint-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+    .footer-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+    }
+
+    .back-btn {
+      background: transparent;
+      border: 2px solid white;
+      border-radius: 60px;
+      padding: 16px 32px;
+      color: white;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    /* Модальные окна */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: #2D3436;
+      border-radius: 60px;
+      padding: 40px;
+      max-width: 600px;
+      width: 90%;
+      border: 4px solid;
+      text-align: center;
+      font-size: 1.8rem;
+      box-shadow: 0 30px 40px black;
+    }
+
+    .modal-content.correct { border-color: #6BCB77; }
+    .modal-content.wrong { border-color: #FF6B6B; }
+    .modal-content.hint { border-color: #FFD700; }
+
+    .modal-btn {
+      background: white;
+      border: none;
+      border-radius: 60px;
+      padding: 20px 40px;
+      font-size: 1.6rem;
+      margin-top: 30px;
+      cursor: pointer;
+      color: #2D3436;
+      font-weight: bold;
+    }
+
+    /* Статистика */
+    .stats-grid {
+      display: grid;
+      gap: 16px;
+      font-size: 1.4rem;
+      text-align: left;
+      margin: 20px 0;
+    }
+
+    /* Адаптация под 1920x1080 */
+    @media (min-width: 1600px) {
+      .question-box { font-size: 2.4rem; }
+      .option-btn { font-size: 2rem; }
+    }
+
+    /* touch оптимизация */
+    @media (hover: none) {
+      .option-btn:hover { background: rgba(255,255,255,0.15); } /* отключаем ховер */
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- Главный экран выбора локации -->
+  <div id="location-screen" class="screen active">
+    <h1 style="text-align: center; margin-bottom: 20px; font-size: 3rem;">🚨 Выберите локацию</h1>
+    <div class="locations-grid" id="locations-grid">
+      <div class="location-card card-home" data-location="home">
+        <span>🏠 ДОМА</span>
+      </div>
+      <div class="location-card card-work" data-location="work">
+        <span>🏢 НА РАБОТЕ</span>
+      </div>
+      <div class="location-card card-street" data-location="street">
+        <span>🌆 НА УЛИЦЕ</span>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+      <button class="hint-btn" id="global-stats-btn">📊 Итоговая статистика</button>
+      <button class="back-btn" id="reset-progress-btn">🔄 Сброс прогресса</button>
+    </div>
+  </div>
+
+  <!-- Экран сценария (вопросы) -->
+  <div id="scenario-screen" class="screen">
+    <div class="scenario-header">
+      <div class="score-box" id="score-display">0</div>
+      <div class="timer-container" id="timer-container">
+        <svg class="timer-svg" viewBox="0 0 70 70">
+          <circle class="timer-bg" cx="35" cy="35" r="30"></circle>
+          <circle class="timer-progress" cx="35" cy="35" r="30" id="timer-progress"></circle>
+        </svg>
+        <div class="timer-text" id="timer-text">30</div>
+      </div>
+    </div>
+    <div class="question-box" id="question-text">Загрузка...</div>
+    <div class="options-grid" id="options-container"></div>
+    <div class="footer-controls">
+      <button class="back-btn" id="back-to-locations">← На главную</button>
+      <button class="hint-btn" id="hint-btn">💡 Подсказка (-5)</button>
+    </div>
+  </div>
+
+  <!-- Модальные окна -->
+  <div id="result-modal" class="modal-overlay">
+    <div class="modal-content" id="result-modal-content">
+      <div id="result-message"></div>
+      <div id="result-explanation" style="margin-top: 20px; font-size: 1.4rem;"></div>
+      <button class="modal-btn" id="result-next">Далее</button>
+    </div>
+  </div>
+
+  <div id="hint-modal" class="modal-overlay">
+    <div class="modal-content hint">
+      <div>💡 Подсказка</div>
+      <div style="margin: 20px 0; font-size: 1.4rem;">Один неправильный вариант отмечен красным. С вас списано 5 очков.</div>
+      <button class="modal-btn" id="hint-modal-ok">Понятно</button>
+    </div>
+  </div>
+
+  <div id="stats-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div>📊 Итоговая статистика</div>
+      <div class="stats-grid" id="stats-content"></div>
+      <button class="modal-btn" id="stats-close">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ==================== ДАННЫЕ СЦЕНАРИЕВ ПО PDF ====================
+    const scenarios = {
+      home: [
+        {
+          question: '🏠 Сигнал "ВНИМАНИЕ ВСЕМ!" Ваши действия?',
+          options: [
+            { text: 'Включить радио/ТВ и прослушать сообщение', isCorrect: true, explanation: 'Правильно: нужно прослушать официальное сообщение.' },
+            { text: 'Игнорировать, продолжить дела', isCorrect: false, explanation: 'Опасно: вы можете пропустить важные указания.' },
+            { text: 'Сразу выбежать на улицу', isCorrect: false, explanation: 'Нельзя: на улице может быть опасно, сначала получите информацию.' }
+          ]
+        },
+        {
+          question: '⚡ Угроза беспилотной/авиационной/ракетной атаки?',
+          options: [
+            { text: 'Отключить свет/газ/воду/отопление, закрыть окна и двери', isCorrect: true, explanation: 'Верно: это снизит риск пожара и поражения.' },
+            { text: 'Открыть окна для проветривания', isCorrect: false, explanation: 'Ошибка: открытые окна увеличивают поражение ударной волной.' },
+            { text: 'Включить все приборы', isCorrect: false, explanation: 'Неверно: это может вызвать короткое замыкание.' }
+          ]
+        },
+        {
+          question: '🧪 Химическая опасность. Что делать?',
+          options: [
+            { text: 'Закрыть щели мокрой тканью вокруг дверей и вентиляции', isCorrect: true, explanation: 'Правильно: это предотвратит проникновение ОВ.' },
+            { text: 'Включить вентиляцию на полную', isCorrect: false, explanation: 'Опасно: вентиляция затянет химикаты внутрь.' },
+            { text: 'Открыть все окна', isCorrect: false, explanation: 'Неверно: окна нужно герметизировать, а не открывать.' }
+          ]
+        },
+        {
+          question: '☢️ Радиационная опасность. Ваши действия?',
+          options: [
+            { text: 'Взять документы, аптечку, вещи; укрыться в подвале/метро', isCorrect: true, explanation: 'Правильно: нужно быстро укрыться в защитном сооружении.' },
+            { text: 'Остаться на верхнем этаже', isCorrect: false, explanation: 'Опасно: верхние этажи больше подвержены радиации.' },
+            { text: 'Выйти на улицу смотреть', isCorrect: false, explanation: 'Нельзя: на улице высокий уровень радиации.' }
+          ]
+        },
+        {
+          question: '🌊 Катастрофическое затопление. Что делать?',
+          options: [
+            { text: 'Прибыть в район сбора / эвакуироваться в безопасный район', isCorrect: true, explanation: 'Верно: необходимо эвакуироваться в указанный район.' },
+            { text: 'Остаться дома ждать', isCorrect: false, explanation: 'Опасно: затопление может разрушить дом.' },
+            { text: 'Плыть в неизвестном направлении', isCorrect: false, explanation: 'Неверно: нужно двигаться к сборным пунктам.' }
+          ]
+        }
+      ],
+      work: [
+        {
+          question: '🏢 Сигнал "ВНИМАНИЕ ВСЕМ!" на работе?',
+          options: [
+            { text: 'Включить радио/ТВ, передать информацию коллегам', isCorrect: true, explanation: 'Правильно: нужно прослушать сообщение и оповестить других.' },
+            { text: 'Продолжить работу', isCorrect: false, explanation: 'Опасно: игнорирование сигнала.' },
+            { text: 'Сразу уйти домой', isCorrect: false, explanation: 'Нельзя: сначала получите инструкции, возможно, нужно укрыться на работе.' }
+          ]
+        },
+        {
+          question: '⚡ Угроза атаки на работе?',
+          options: [
+            { text: 'Отключить свет/газ/воду/отопление, закрыть окна и двери', isCorrect: true, explanation: 'Верно: обесточьте оборудование, закройте окна.' },
+            { text: 'Оставить оборудование включённым', isCorrect: false, explanation: 'Ошибка: может возникнуть пожар.' },
+            { text: 'Открыть окна', isCorrect: false, explanation: 'Неверно: окна нужно закрыть.' }
+          ]
+        },
+        {
+          question: '🧪 Химическая опасность на работе?',
+          options: [
+            { text: 'Использовать средства индивидуальной защиты', isCorrect: true, explanation: 'Правильно: защитите органы дыхания и кожу.' },
+            { text: 'Снять защитную одежду', isCorrect: false, explanation: 'Опасно: сняв защиту, вы подвергнетесь поражению.' },
+            { text: 'Выйти на улицу без защиты', isCorrect: false, explanation: 'Нельзя: на улице высокая концентрация ОВ.' }
+          ]
+        },
+        {
+          question: '☢️ Радиационная опасность на работе?',
+          options: [
+            { text: 'Укрыться в защитном сооружении на работе/подвале/метро', isCorrect: true, explanation: 'Верно: спуститесь в убежище.' },
+            { text: 'Остаться на рабочем месте', isCorrect: false, explanation: 'Опасно: рабочее место не защищает от радиации.' },
+            { text: 'Выйти на открытую местность', isCorrect: false, explanation: 'Нельзя: на улице радиация.' }
+          ]
+        },
+        {
+          question: '🚶 Эвакуация с работы?',
+          options: [
+            { text: 'Прибыть в район сбора', isCorrect: true, explanation: 'Правильно: нужно идти к сборному пункту.' },
+            { text: 'Разойтись по домам самостоятельно', isCorrect: false, explanation: 'Ошибка: это неорганизованно и опасно.' },
+            { text: 'Остаться на работе', isCorrect: false, explanation: 'Неверно: при эвакуации нужно покинуть здание.' }
+          ]
+        }
+      ],
+      street: [
+        {
+          question: '🏢 Вы в здании на улице при сигнале?',
+          options: [
+            { text: 'Спуститься в защитное сооружение/подвал/паркинг', isCorrect: true, explanation: 'Правильно: ищите ближайшее укрытие.' },
+            { text: 'Подняться на верхний этаж', isCorrect: false, explanation: 'Опасно: верхние этажи уязвимы.' },
+            { text: 'Выйти на улицу', isCorrect: false, explanation: 'Нельзя: на улице опасно.' }
+          ]
+        },
+        {
+          question: '🚶 Нет защитного сооружения поблизости?',
+          options: [
+            { text: 'Держаться подальше от окон, занять помещение с несущими стенами/без окон (ванная)', isCorrect: true, explanation: 'Верно: правило двух стен.' },
+            { text: 'Встать у окна смотреть', isCorrect: false, explanation: 'Опасно: окна — источник осколков.' },
+            { text: 'Лечь на пол в центре комнаты', isCorrect: false, explanation: 'Недостаточно: лучше у несущей стены.' }
+          ]
+        },
+        {
+          question: '🌆 На улице/в транспорте при угрозе атаки?',
+          options: [
+            { text: 'Не оставаться на открытом месте, найти ближайшее укрытие', isCorrect: true, explanation: 'Правильно: ищите подземный переход, подъезд.' },
+            { text: 'Продолжать движение', isCorrect: false, explanation: 'Опасно: вы можете не успеть укрыться.' },
+            { text: 'Остановиться и смотреть на небо', isCorrect: false, explanation: 'Нельзя: это бесполезно и опасно.' }
+          ]
+        },
+        {
+          question: '⛔ Нет укрытия поблизости?',
+          options: [
+            { text: 'Найти любое углубление/выступ, использовать бетонные конструкции', isCorrect: true, explanation: 'Верно: любое углубление снизит риск.' },
+            { text: 'Лечь на открытом месте', isCorrect: false, explanation: 'Опасно: вы полностью открыты.' },
+            { text: 'Бежать без направления', isCorrect: false, explanation: 'Неверно: паника не поможет.' }
+          ]
+        },
+        {
+          question: '✅ После окончания атаки?',
+          options: [
+            { text: 'Не торопиться выходить, не поднимать неразорвавшиеся боеприпасы и незнакомые предметы', isCorrect: true, explanation: 'Правильно: предметы могут быть взрывоопасны.' },
+            { text: 'Сразу выйти и осмотреться', isCorrect: false, explanation: 'Опасно: возможно, ещё небезопасно.' },
+            { text: 'Подобрать незнакомый предмет', isCorrect: false, explanation: 'Категорически нельзя: может взорваться.' }
+          ]
+        }
+      ]
+    };
+
+    // ==================== ГЛОБАЛЬНОЕ СОСТОЯНИЕ ====================
+    let state = {
+      currentLocation: null,                // 'home', 'work', 'street'
+      currentScenarioIndex: 0,              // 0-4
+      score: 0,
+      hintsUsed: { home: false, work: false, street: false }, // одна подсказка на локацию
+      answers: [],                           // история ответов (для статистики)
+      totalQuestions: 0,                      // всего отвечено
+      correctCount: 0,
+      wrongCount: 0,
+      startTime: Date.now(),
+      completedLocations: { home: false, work: false, street: false }
+    };
+
+    // Временные переменные для текущего вопроса
+    let currentQuestionObj = null;
+    let timerInterval = null;
+    let timerSeconds = 30;
+    let questionAnswered = false; // флаг, чтобы не учитывать повторные клики
+    let hintUsedForCurrentQuestion = false; // использована ли подсказка в этом вопросе (для блокировки повторной)
+    let hintRevealedIndex = -1; // индекс варианта, который показан подсказкой
+
+    // DOM элементы
+    const locationScreen = document.getElementById('location-screen');
+    const scenarioScreen = document.getElementById('scenario-screen');
+    const locationsGrid = document.getElementById('locations-grid');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const scoreDisplay = document.getElementById('score-display');
+    const backToLocationsBtn = document.getElementById('back-to-locations');
+    const hintBtn = document.getElementById('hint-btn');
+    const timerProgress = document.getElementById('timer-progress');
+    const timerText = document.getElementById('timer-text');
+    const resultModal = document.getElementById('result-modal');
+    const resultMessage = document.getElementById('result-message');
+    const resultExplanation = document.getElementById('result-explanation');
+    const resultNext = document.getElementById('result-next');
+    const hintModal = document.getElementById('hint-modal');
+    const hintModalOk = document.getElementById('hint-modal-ok');
+    const statsModal = document.getElementById('stats-modal');
+    const statsContent = document.getElementById('stats-content');
+    const statsClose = document.getElementById('stats-close');
+    const globalStatsBtn = document.getElementById('global-stats-btn');
+    const resetProgressBtn = document.getElementById('reset-progress-btn');
+
+    // ==================== ФУНКЦИИ СОХРАНЕНИЯ/ЗАГРУЗКИ ====================
+    function saveState() {
+      try {
+        localStorage.setItem('goQuestState', JSON.stringify(state));
+        console.log('State saved', state);
+      } catch (e) {
+        console.error('localStorage save error', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('goQuestState');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          // проверка целостности (можно добавить)
+          state = { ...state, ...parsed };
+          // убедимся, что hintsUsed и completedLocations есть
+          if (!state.hintsUsed) state.hintsUsed = { home: false, work: false, street: false };
+          if (!state.completedLocations) state.completedLocations = { home: false, work: false, street: false };
+          if (!state.answers) state.answers = [];
+          updateScore();
+          console.log('State loaded', state);
+        }
+      } catch (e) {
+        console.error('localStorage load error', e);
+      }
+    }
+
+    // ==================== ОБНОВЛЕНИЕ ИНТЕРФЕЙСА ====================
+    function updateScore() {
+      scoreDisplay.textContent = state.score;
+    }
+
+    // ==================== ТАЙМЕР ====================
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startTimer(seconds = 30) {
+      stopTimer();
+      timerSeconds = seconds;
+      timerText.textContent = timerSeconds;
+      const circumference = 2 * Math.PI * 30; // 188.4
+      timerProgress.style.strokeDashoffset = 0; // начинаем с полного
+
+      const interval = setInterval(() => {
+        if (questionAnswered) return; // если уже ответили, не уменьшаем
+        timerSeconds -= 1;
+        timerText.textContent = timerSeconds >= 0 ? timerSeconds : 0;
+
+        // обновляем прогресс: offset = circumference * (1 - remaining/30)
+        const offset = circumference * (1 - timerSeconds / 30);
+        timerProgress.style.strokeDashoffset = offset;
+
+        if (timerSeconds <= 0) {
+          // Время вышло – считаем неправильным ответом
+          stopTimer();
+          if (!questionAnswered) {
+            console.log('Time is out!');
+            // Находим правильный ответ и показываем модалку с ошибкой
+            const correctOption = currentQuestionObj.options.find(opt => opt.isCorrect);
+            const wrongExplanation = currentQuestionObj.options.find(opt => !opt.isCorrect)?.explanation || 'Время истекло.';
+            showResultModal(false, correctOption.text, 'Время вышло! Правильный ответ: ' + correctOption.text + '. ' + wrongExplanation);
+            // Отметить вопрос как отвеченный, чтобы не было повторных действий
+            questionAnswered = true;
+            // Отключаем кнопки
+            disableAllOptions();
+          }
+        }
+      }, 1000);
+      timerInterval = interval;
+    }
+
+    function disableAllOptions() {
+      document.querySelectorAll('.option-btn').forEach(btn => btn.disabled = true);
+    }
+
+    // ==================== ЗАГРУЗКА ВОПРОСА ====================
+    function loadQuestion() {
+      if (!state.currentLocation) return;
+      const locationScenarios = scenarios[state.currentLocation];
+      if (!locationScenarios || state.currentScenarioIndex >= locationScenarios.length) {
+        // Локация пройдена
+        state.completedLocations[state.currentLocation] = true;
+        saveState();
+        alert('Вы завершили все сценарии в этой локации! Возврат на главную.');
+        showLocationScreen();
+        return;
+      }
+
+      currentQuestionObj = locationScenarios[state.currentScenarioIndex];
+      questionText.textContent = currentQuestionObj.question;
+      optionsContainer.innerHTML = '';
+      hintRevealedIndex = -1;
+      hintUsedForCurrentQuestion = false;
+
+      // Создаем кнопки вариантов
+      currentQuestionObj.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = opt.text;
+        btn.dataset.index = idx;
+        btn.addEventListener('click', () => handleAnswerClick(idx));
+        optionsContainer.appendChild(btn);
+      });
+
+      // Сброс флага ответа
+      questionAnswered = false;
+      // Запуск таймера
+      startTimer(30);
+
+      // Обновить состояние подсказки (активна если ещё не использована в этой локации)
+      hintBtn.disabled = state.hintsUsed[state.currentLocation] || hintUsedForCurrentQuestion;
+    }
+
+    // ==================== ОБРАБОТКА ОТВЕТА ====================
+    function handleAnswerClick(selectedIdx) {
+      if (questionAnswered) return;
+      stopTimer();
+      questionAnswered = true;
+      const selectedOption = currentQuestionObj.options[selectedIdx];
+      const isCorrect = selectedOption.isCorrect;
+      const correctOption = currentQuestionObj.options.find(opt => opt.isCorrect);
+
+      // Обновляем статистику
+      state.totalQuestions++;
+      if (isCorrect) {
+        state.correctCount++;
+        state.score += 10;
+      } else {
+        state.wrongCount++;
+      }
+      state.answers.push({
+        location: state.currentLocation,
+        question: currentQuestionObj.question,
+        selected: selectedOption.text,
+        correct: correctOption.text,
+        isCorrect
+      });
+
+      updateScore();
+      saveState();
+
+      // Подсветка кнопок
+      document.querySelectorAll('.option-btn').forEach((btn, idx) => {
+        btn.disabled = true;
+        if (currentQuestionObj.options[idx].isCorrect) {
+          btn.classList.add('correct-highlight');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.add('wrong-highlight');
+        }
+      });
+
+      // Показываем модальное окно с результатом
+      let explanation = '';
+      if (isCorrect) {
+        explanation = selectedOption.explanation;
+      } else {
+        explanation = `Правильный ответ: ${correctOption.text}. ${correctOption.explanation}`;
+      }
+      showResultModal(isCorrect, correctOption.text, explanation);
+    }
+
+    function showResultModal(isCorrect, correctText, explanation) {
+      const modal = resultModal;
+      const content = document.getElementById('result-modal-content');
+      content.className = `modal-content ${isCorrect ? 'correct' : 'wrong'}`;
+      resultMessage.innerHTML = isCorrect ? '✅ Верно! +10 очков' : '❌ Неверно';
+      resultExplanation.innerHTML = explanation;
+      modal.classList.add('active');
+    }
+
+    // ==================== ПОДСКАЗКА ====================
+    function useHint() {
+      if (state.hintsUsed[state.currentLocation] || hintUsedForCurrentQuestion) {
+        return;
+      }
+      if (questionAnswered) return;
+
+      // Найти первый неправильный вариант, который ещё не задизейблен
+      const optionButtons = document.querySelectorAll('.option-btn');
+      let wrongIndex = -1;
+      for (let i = 0; i < currentQuestionObj.options.length; i++) {
+        if (!currentQuestionObj.options[i].isCorrect && i !== hintRevealedIndex) {
+          wrongIndex = i;
+          break;
+        }
+      }
+      if (wrongIndex === -1) return; // нет неправильных (невозможно)
+
+      // Помечаем этот вариант как подсказанный
+      optionButtons[wrongIndex].classList.add('hint-revealed');
+      hintRevealedIndex = wrongIndex;
+      state.hintsUsed[state.currentLocation] = true;
+      hintUsedForCurrentQuestion = true;
+      hintBtn.disabled = true;
+      state.score -= 5;
+      updateScore();
+      saveState();
+
+      // Показываем модалку подсказки
+      hintModal.classList.add('active');
+    }
+
+    // ==================== ПЕРЕХОД К СЛЕДУЮЩЕМУ ВОПРОСУ ====================
+    function nextQuestion() {
+      resultModal.classList.remove('active');
+      state.currentScenarioIndex++;
+      if (state.currentScenarioIndex < scenarios[state.currentLocation].length) {
+        loadQuestion();
+      } else {
+        // Локация завершена
+        state.completedLocations[state.currentLocation] = true;
+        saveState();
+        showLocationScreen();
+      }
+    }
+
+    // ==================== ЭКРАНЫ ====================
+    function showLocationScreen() {
+      stopTimer();
+      locationScreen.classList.add('active');
+      scenarioScreen.classList.remove('active');
+      // Сброс текущей локации в state, но не сбрасываем прогресс локаций
+      state.currentLocation = null;
+      state.currentScenarioIndex = 0;
+      // Обновить активные карточки (подсветка завершённых)
+      document.querySelectorAll('.location-card').forEach(card => {
+        const loc = card.dataset.location;
+        if (state.completedLocations[loc]) {
+          card.style.opacity = '0.7';
+          card.style.filter = 'grayscale(0.5)';
+        } else {
+          card.style.opacity = '1';
+          card.style.filter = 'none';
+        }
+      });
+    }
+
+    function startScenario(location) {
+      if (state.completedLocations[location]) {
+        alert('Вы уже завершили эту локацию. Сбросьте прогресс для повторного прохождения.');
+        return;
+      }
+      state.currentLocation = location;
+      state.currentScenarioIndex = 0; // начинаем с первого
+      state.hintsUsed[location] = false; // сбрасываем подсказку для новой попытки (можно сделать иначе, но по логике подсказка одна на локацию за всё время. Если локация не завершена, подсказка ещё не использована? В задании "1 подсказка на локацию", т.е. за всё прохождение локации один раз можно использовать. Будем сохранять использованную после применения.)
+      // Но при повторном заходе в локацию после сброса прогресса нужно сбросить и hintsUsed. Сделаем сброс через кнопку сброса прогресса.
+      saveState();
+      locationScreen.classList.remove('active');
+      scenarioScreen.classList.add('active');
+      loadQuestion();
+    }
+
+    // ==================== СТАТИСТИКА ====================
+    function showStatistics() {
+      const total = state.totalQuestions || 1;
+      const percent = Math.round((state.correctCount / total) * 100);
+      const timeSpent = Math.round((Date.now() - state.startTime) / 1000);
+      const minutes = Math.floor(timeSpent / 60);
+      const seconds = timeSpent % 60;
+
+      // Локация с наибольшим количеством ошибок
+      const errorsByLocation = { home: 0, work: 0, street: 0 };
+      state.answers.forEach(ans => {
+        if (!ans.isCorrect) errorsByLocation[ans.location] = (errorsByLocation[ans.location] || 0) + 1;
+      });
+      let worstLocation = '—';
+      let maxErrors = 0;
+      for (let loc in errorsByLocation) {
+        if (errorsByLocation[loc] > maxErrors) {
+          maxErrors = errorsByLocation[loc];
+          worstLocation = loc === 'home' ? '🏠 Дома' : loc === 'work' ? '🏢 Работа' : '🌆 Улица';
+        }
+      }
+
+      statsContent.innerHTML = `
+        <div>⏱ Время: ${minutes} мин ${seconds} сек</div>
+        <div>✅ Правильных: ${state.correctCount} / ${total} (${percent}%)</div>
+        <div>❌ Ошибок: ${state.wrongCount}</div>
+        <div>📍 Худшая локация: ${worstLocation} (${maxErrors} ошиб.)</div>
+        <div>🏆 Очки: ${state.score}</div>
+        <div>📚 Рекомендуем повторить: ${worstLocation !== '—' ? worstLocation : 'все пройдены отлично!'}</div>
+      `;
+      statsModal.classList.add('active');
+    }
+
+    // ==================== СБРОС ПРОГРЕССА ====================
+    function resetProgress() {
+      if (confirm('Сбросить весь прогресс? Все очки и отвеченные вопросы будут удалены.')) {
+        state = {
+          currentLocation: null,
+          currentScenarioIndex: 0,
+          score: 0,
+          hintsUsed: { home: false, work: false, street: false },
+          answers: [],
+          totalQuestions: 0,
+          correctCount: 0,
+          wrongCount: 0,
+          startTime: Date.now(),
+          completedLocations: { home: false, work: false, street: false }
+        };
+        saveState();
+        updateScore();
+        showLocationScreen();
+      }
+    }
+
+    // ==================== ИНИЦИАЛИЗАЦИЯ И СОБЫТИЯ ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateScore();
+      showLocationScreen();
+
+      // Выбор локации
+      document.querySelectorAll('.location-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          const loc = card.dataset.location;
+          startScenario(loc);
+        });
+      });
+
+      // Назад на главную
+      backToLocationsBtn.addEventListener('click', showLocationScreen);
+
+      // Подсказка
+      hintBtn.addEventListener('click', useHint);
+
+      // Модалка результата: кнопка далее
+      resultNext.addEventListener('click', nextQuestion);
+
+      // Закрыть модалку подсказки
+      hintModalOk.addEventListener('click', () => {
+        hintModal.classList.remove('active');
+      });
+
+      // Статистика
+      globalStatsBtn.addEventListener('click', showStatistics);
+      statsClose.addEventListener('click', () => statsModal.classList.remove('active'));
+
+      // Сброс прогресса
+      resetProgressBtn.addEventListener('click', resetProgress);
+
+      // Закрытие модалок по клику на оверлей (но осторожно, чтобы не закрыть важную)
+      document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) {
+            // Только для информационных модалок, не для результата (там нужно принудительно нажать далее)
+            if (overlay.id === 'hint-modal' || overlay.id === 'stats-modal') {
+              overlay.classList.remove('active');
+            }
+          }
+        });
+      });
+
+      // Swipe для переключения локаций (простой)
+      let touchStartX = 0;
+      locationsGrid.addEventListener('touchstart', (e) => {
+        touchStartX = e.touches[0].clientX;
+      });
+      locationsGrid.addEventListener('touchend', (e) => {
+        if (!touchStartX) return;
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        const cards = Array.from(document.querySelectorAll('.location-card'));
+        const activeIndex = cards.findIndex(c => c.classList.contains('active-location'));
+        if (Math.abs(diff) > 50) {
+          let newIndex;
+          if (diff > 0) {
+            // свайп вправо -> предыдущий
+            newIndex = (activeIndex - 1 + cards.length) % cards.length;
+          } else {
+            // свайп влево -> следующий
+            newIndex = (activeIndex + 1) % cards.length;
+          }
+          cards.forEach(c => c.classList.remove('active-location'));
+          cards[newIndex].classList.add('active-location');
+        }
+        touchStartX = 0;
+      });
+
+      // Добавим активный класс по умолчанию на первую
+      document.querySelector('.location-card')?.classList.add('active-location');
+    });
+
+    // Дополнительная защита: при неожиданных ошибках
+    window.addEventListener('error', (e) => {
+      console.error('Global error', e.error);
+    });
+  })();
+</script>
+</body>
+</html>
